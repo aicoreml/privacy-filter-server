@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Filter — Live Demo</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f0f0f; --surface: #1a1a1a; --border: #2a2a2a;
+      --text: #e0e0e0; --muted: #666; --accent: #4f46e5;
+    }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+      min-height: 100vh; display: flex; flex-direction: column;
+    }
+    header {
+      padding: 1.25rem 2rem; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 1rem;
+    }
+    header h1 { font-size: 1rem; font-weight: 600; letter-spacing: 0.05em; }
+    .badge {
+      font-size: 0.65rem; padding: 0.2rem 0.6rem; border-radius: 999px;
+      background: var(--accent); color: #fff; letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .model-tag { font-size: 0.7rem; color: var(--muted); }
+    main { flex: 1; display: grid; grid-template-columns: 1fr 1fr; }
+    .pane { display: flex; flex-direction: column; border-right: 1px solid var(--border); }
+    .pane:last-child { border-right: none; }
+    .pane-header {
+      padding: 0.75rem 1.25rem; border-bottom: 1px solid var(--border);
+      font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .pane-header .count {
+      font-size: 0.65rem; padding: 0.15rem 0.5rem; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border);
+    }
+    .mode-toggles {
+      display: flex; gap: 2px; margin-left: auto; margin-right: 0.75rem;
+    }
+    .mode-btn {
+      font-size: 0.6rem; padding: 0.25rem 0.6rem; border: 1px solid var(--border);
+      background: var(--surface); color: var(--muted); cursor: pointer;
+      font-family: inherit; text-transform: uppercase; letter-spacing: 0.08em;
+      transition: all 0.15s;
+    }
+    .mode-btn:first-child { border-radius: 4px 0 0 4px; }
+    .mode-btn:last-child  { border-radius: 0 4px 4px 0; }
+    .mode-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .mode-btn:hover:not(.active) { color: var(--text); border-color: var(--muted); }
+    .copy-btn {
+      font-size: 0.6rem; padding: 0.25rem 0.75rem; border: 1px solid var(--border);
+      border-radius: 4px; background: var(--surface); color: var(--muted);
+      cursor: pointer; font-family: inherit; text-transform: uppercase; letter-spacing: 0.08em;
+      transition: all 0.15s;
+    }
+    .copy-btn:hover { color: var(--text); border-color: var(--accent); }
+    .copy-btn.copied { background: #22c55e; color: #fff; border-color: #22c55e; }
+    .upload-btn, .download-btn {
+      font-size: 0.6rem; padding: 0.25rem 0.75rem; border: 1px solid var(--border);
+      border-radius: 4px; background: var(--surface); color: var(--muted);
+      cursor: pointer; font-family: inherit; text-transform: uppercase; letter-spacing: 0.08em;
+      transition: all 0.15s;
+    }
+    .upload-btn:hover, .download-btn:hover { color: var(--text); border-color: var(--accent); }
+    .download-btn.done { background: #22c55e; color: #fff; border-color: #22c55e; }
+    .file-info {
+      display: none; padding: 0.4rem 1.25rem; background: var(--surface);
+      border-bottom: 1px solid var(--border); font-size: 0.65rem;
+      align-items: center; gap: 0.5rem; color: var(--muted);
+    }
+    .file-info.visible { display: flex; }
+    .file-info .file-name { color: var(--text); font-weight: 500; }
+    .file-info .file-clear {
+      margin-left: auto; cursor: pointer; color: var(--muted);
+      font-size: 0.75rem; line-height: 1;
+    }
+    .file-info .file-clear:hover { color: #ef4444; }
+    textarea.drag-over { border: 2px dashed var(--accent); outline: none; }
+    #maskedOutput {
+      flex: 1; padding: 1.25rem; overflow-y: auto;
+      font-size: 0.875rem; line-height: 1.7;
+      white-space: pre-wrap; word-break: break-word;
+      font-family: inherit;
+    }
+    .mask-tag {
+      font-weight: 600; padding: 0.1rem 0.3rem; border-radius: 3px;
+      font-size: 0.75rem; letter-spacing: 0.04em;
+    }
+    textarea {
+      flex: 1; background: var(--surface); border: none; color: var(--text);
+      font-family: inherit; font-size: 0.875rem; line-height: 1.7;
+      padding: 1.25rem; resize: none; outline: none; width: 100%;
+    }
+    textarea::placeholder { color: var(--muted); }
+    #output {
+      flex: 1; padding: 1.25rem; overflow-y: auto;
+      font-size: 0.875rem; line-height: 1.7;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .legend {
+      padding: 0.6rem 1.25rem; border-top: 1px solid var(--border);
+      display: flex; gap: 0.75rem; flex-wrap: wrap;
+    }
+    .legend-item {
+      font-size: 0.6rem; display: flex; align-items: center; gap: 0.3rem;
+      text-transform: uppercase; letter-spacing: 0.05em;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .pii-email    { background: rgba(239,68,68,0.2);   border-bottom: 2px solid #ef4444; }
+    .pii-phone    { background: rgba(245,158,11,0.2);   border-bottom: 2px solid #f59e0b; }
+    .pii-name     { background: rgba(34,197,94,0.2);    border-bottom: 2px solid #22c55e; }
+    .pii-address  { background: rgba(59,130,246,0.2);  border-bottom: 2px solid #3b82f6; }
+    .pii-ssn      { background: rgba(168,85,247,0.2);  border-bottom: 2px solid #a855f7; }
+    .pii-id       { background: rgba(236,72,153,0.2);  border-bottom: 2px solid #ec4899; }
+    .pii-other    { background: rgba(250,204,21,0.2);  border-bottom: 2px solid #facc15; }
+    .pii-unknown  { background: rgba(255,255,255,0.06);border-bottom: 1px dashed #666; }
+    footer {
+      padding: 0.75rem 2rem; border-top: 1px solid var(--border);
+      font-size: 0.65rem; color: var(--muted); display: flex; justify-content: space-between;
+    }
+    #status { display: flex; align-items: center; gap: 0.5rem; }
+    #status .dot { width: 6px; height: 6px; border-radius: 50%; background: #666; }
+    #status.loading .dot { background: #f59e0b; animation: pulse 1s infinite; }
+    #status.ready .dot    { background: #22c55e; }
+    #status.error .dot    { background: #ef4444; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    .stats { display: flex; gap: 1.5rem; }
+    .stat-item span { color: var(--text); }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Privacy Filter</h1>
+  <span class="badge">Live</span>
+  <span class="model-tag">openai/privacy-filter · Transformers.js</span>
+</header>
+
+<main>
+  <div class="pane" id="inputPane">
+    <div class="pane-header">
+      Input
+      <button class="upload-btn" id="btnUpload" title="Upload a text or CSV file">📂 Upload</button>
+      <span class="count" id="inputCount">0 chars</span>
+    </div>
+    <input type="file" id="fileInput" accept=".txt,.csv,.json,.md,.log,.xml" style="display:none" />
+    <div class="file-info" id="fileInfo">
+      <span>📄</span>
+      <span class="file-name" id="fileName"></span>
+      <span class="file-clear" id="fileClear" title="Clear file">✕</span>
+    </div>
+    <textarea id="input" placeholder="Type or paste text containing PII (email, phone, name, etc.)..."></textarea>
+    <div class="legend" id="legend" style="display:none"></div>
+  </div>
+
+  <div class="pane">
+    <div class="pane-header">
+      Detected PII
+      <div class="mode-toggles">
+        <button class="mode-btn active" id="btnHighlight" title="Show highlighted PII">Highlight</button>
+        <button class="mode-btn" id="btnMask" title="Show masked PII">Masked</button>
+      </div>
+      <button class="copy-btn" id="btnCopy" title="Copy masked text">Copy</button>
+      <button class="download-btn" id="btnDownload" title="Download masked file">⬇ Download</button>
+      <span class="count" id="outputCount">0 entities</span>
+    </div>
+    <div id="output"></div>
+    <div id="maskedOutput" style="display:none"></div>
+  </div>
+</main>
+
+<footer>
+  <div id="status"><div class="dot"></div><span id="statusText">Initializing...</span></div>
+  <div class="stats">
+    <div class="stat-item">Latency: <span id="latency">—</span></div>
+    <div class="stat-item">Entities: <span id="entities">—</span></div>
+  </div>
+</footer>
+
+<script type="module">
+import { pipeline, env } from 'https://esm.sh/@huggingface/transformers@3.2.0';
+
+env.allowLocalModels = false;
+
+const statusEl   = document.getElementById('status');
+const statusText = document.getElementById('statusText');
+const inputEl    = document.getElementById('input');
+const outputEl   = document.getElementById('output');
+const maskedEl  = document.getElementById('maskedOutput');
+const legendEl   = document.getElementById('legend');
+const inputCountEl  = document.getElementById('inputCount');
+const outputCountEl = document.getElementById('outputCount');
+const latencyEl  = document.getElementById('latency');
+const entitiesEl = document.getElementById('entities');
+const btnHighlight = document.getElementById('btnHighlight');
+const btnMask      = document.getElementById('btnMask');
+const btnCopy      = document.getElementById('btnCopy');
+const btnUpload    = document.getElementById('btnUpload');
+const btnDownload  = document.getElementById('btnDownload');
+const fileInput    = document.getElementById('fileInput');
+const fileInfo     = document.getElementById('fileInfo');
+const fileNameEl   = document.getElementById('fileName');
+const fileClear    = document.getElementById('fileClear');
+const inputPane    = document.getElementById('inputPane');
+
+let currentFileName = null;
+
+let viewMode = 'highlight'; // 'highlight' | 'masked'
+window._lastResult = null;  // stored for mode switching without re-fetch
+
+const COLOR_MAP = {
+  'private_email':   ['#ef4444', 'pii-email'],
+  'private_phone':   ['#f59e0b', 'pii-phone'],
+  'private_person':  ['#22c55e', 'pii-name'],
+  'private_address': ['#3b82f6', 'pii-address'],
+  'private_url':     ['#a855f7', 'pii-ssn'],
+  'account_number':  ['#ec4899', 'pii-id'],
+  'private_date':    ['#facc15', 'pii-other'],
+  'secret':          ['#facc15', 'pii-other'],
+  UNKNOWN:           ['#666',    'pii-unknown'],
+};
+
+function setStatus(cls, text) {
+  statusEl.className = cls;
+  statusText.textContent = text;
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function displayLabel(raw) {
+  return raw.replace(/^private_/, '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
+
+function renderLegend(types) {
+  legendEl.innerHTML = '';
+  if (!types || types.length === 0) { legendEl.style.display = 'none'; return; }
+  legendEl.style.display = 'flex';
+  for (const t of types) {
+    const [color] = COLOR_MAP[t] || COLOR_MAP.UNKNOWN;
+    const item = document.createElement('div');
+    item.className = 'legend-item';
+    item.innerHTML = `<div class="dot" style="background:${color}"></div>${displayLabel(t)}`;
+    legendEl.appendChild(item);
+  }
+}
+
+function renderOutput(text, entities) {
+  if (!entities || entities.length === 0) return escapeHtml(text);
+  const sorted = [...entities].sort((a, b) => (a.start || 0) - (b.start || 0));
+  let html = '';
+  let lastEnd = 0;
+  for (const ent of sorted) {
+    const label = (ent.entity_group || ent.label || ent.type || 'UNKNOWN');
+    const [, cssClass] = COLOR_MAP[label] || COLOR_MAP.UNKNOWN;
+    const start = ent.start || 0;
+    const end = ent.end || start + (ent.word || '').length;
+    if (start < lastEnd || start >= text.length) continue;
+    html += escapeHtml(text.slice(lastEnd, start));
+    html += `<span class="${cssClass}" title="${label}">${escapeHtml(ent.word || '')}</span>`;
+    lastEnd = end;
+  }
+  html += escapeHtml(text.slice(lastEnd));
+  return html;
+}
+
+function renderMasked(text, entities) {
+  if (!entities || entities.length === 0) return escapeHtml(text);
+  const sorted = [...entities].sort((a, b) => (a.start || 0) - (b.start || 0));
+  let html = '';
+  let lastEnd = 0;
+  for (const ent of sorted) {
+    const label = (ent.entity_group || ent.label || ent.type || 'UNKNOWN');
+    const [maskColor] = COLOR_MAP[label] || ['#666'];
+    const start = ent.start || 0;
+    const end = ent.end || start + (ent.word || '').length;
+    if (start < lastEnd || start >= text.length) continue;
+    html += escapeHtml(text.slice(lastEnd, start));
+    html += `<span class="mask-tag" style="background:${maskColor}22;color:${maskColor};border:1px solid ${maskColor}44">[${displayLabel(label)}]</span>`;
+    lastEnd = end;
+  }
+  html += escapeHtml(text.slice(lastEnd));
+  return html;
+}
+
+function showView(text, entities, serverResult) {
+  const hasEntities = entities && entities.length;
+  if (viewMode === 'masked') {
+    // --- Masked view ---
+    outputEl.style.display = 'none';
+    maskedEl.style.display = '';
+    maskedEl.innerHTML = hasEntities
+      ? renderMasked(text, entities)
+      : escapeHtml(text);
+    btnCopy.style.display = hasEntities ? '' : 'none';
+    btnDownload.style.display = hasEntities ? '' : 'none';
+  } else {
+    // --- Highlight view ---
+    outputEl.style.display = '';
+    maskedEl.style.display = 'none';
+    if (serverResult && serverResult.html !== undefined) {
+      outputEl.innerHTML = serverResult.html || '';
+    } else {
+      outputEl.innerHTML = renderOutput(text, entities);
+    }
+    btnCopy.style.display = 'none';
+    btnDownload.style.display = hasEntities ? '' : 'none';
+  }
+}
+
+btnHighlight.addEventListener('click', () => {
+  viewMode = 'highlight';
+  btnHighlight.classList.add('active');
+  btnMask.classList.remove('active');
+  if (window._lastText && window._lastResult) {
+    showView(window._lastText, window._lastResult.entities, window._lastResult.server);
+  }
+});
+
+btnMask.addEventListener('click', () => {
+  viewMode = 'masked';
+  btnMask.classList.add('active');
+  btnHighlight.classList.remove('active');
+  if (window._lastText && window._lastResult) {
+    showView(window._lastText, window._lastResult.entities, window._lastResult.server);
+  }
+});
+
+btnCopy.addEventListener('click', async () => {
+  const text = maskedEl.textContent || '';
+  try {
+    await navigator.clipboard.writeText(text);
+    btnCopy.textContent = 'Copied!';
+    btnCopy.classList.add('copied');
+    setTimeout(() => {
+      btnCopy.textContent = 'Copy';
+      btnCopy.classList.remove('copied');
+    }, 1800);
+  } catch {
+    btnCopy.textContent = 'Failed';
+    setTimeout(() => { btnCopy.textContent = 'Copy'; }, 1500);
+  }
+});
+
+// ── File upload handling ────────────────────────────────────
+
+function loadFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    currentFileName = file.name;
+    fileNameEl.textContent = file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)';
+    fileInfo.classList.add('visible');
+    inputEl.value = reader.result;
+    inputEl.dispatchEvent(new Event('input'));
+  };
+  reader.readAsText(file);
+}
+
+function clearFile() {
+  currentFileName = null;
+  fileInfo.classList.remove('visible');
+  fileNameEl.textContent = '';
+  fileInput.value = '';
+  inputEl.value = '';
+  inputEl.dispatchEvent(new Event('input'));
+  btnDownload.style.display = 'none';
+}
+
+btnUpload.addEventListener('click', () => fileInput.click());
+
+fileInput.addEventListener('change', () => {
+  if (fileInput.files.length > 0) loadFile(fileInput.files[0]);
+});
+
+fileClear.addEventListener('click', clearFile);
+
+// Drag-and-drop on the input pane
+inputPane.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  inputEl.classList.add('drag-over');
+});
+
+inputPane.addEventListener('dragleave', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  inputEl.classList.remove('drag-over');
+});
+
+inputPane.addEventListener('drop', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  inputEl.classList.remove('drag-over');
+  const files = e.dataTransfer?.files;
+  if (files && files.length > 0) loadFile(files[0]);
+});
+
+// Download masked output — generates masked plain text on-the-fly
+// so it works regardless of current view mode (Highlight or Masked)
+btnDownload.addEventListener('click', () => {
+  const text = window._lastText;
+  const entities = window._lastResult?.entities;
+  if (!text || !entities || !entities.length) return;
+
+  // Build masked plain text (no HTML tags)
+  const sorted = [...entities].sort((a, b) => (a.start || 0) - (b.start || 0));
+  let plain = '';
+  let lastEnd = 0;
+  for (const ent of sorted) {
+    const label = (ent.entity_group || ent.label || ent.type || 'UNKNOWN');
+    const start = ent.start || 0;
+    const end = ent.end || start + (ent.word || '').length;
+    if (start < lastEnd || start >= text.length) continue;
+    plain += text.slice(lastEnd, start);
+    plain += '[' + displayLabel(label) + ']';
+    lastEnd = end;
+  }
+  plain += text.slice(lastEnd);
+
+  if (!plain.trim()) return;
+
+  const baseName = currentFileName
+    ? currentFileName.replace(/\.(txt|csv|json|md|log|xml)$/i, '')
+    : 'privacy-filtered';
+  const ext = currentFileName ? (currentFileName.match(/\.(\w+)$/) || [,'txt'])[1] : 'txt';
+  const downloadName = baseName + '-masked.' + ext;
+  const blob = new Blob([plain], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = downloadName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  btnDownload.textContent = '⬇ Done';
+  btnDownload.classList.add('done');
+  setTimeout(() => {
+    btnDownload.textContent = '⬇ Download';
+    btnDownload.classList.remove('done');
+  }, 1800);
+});
+
+setStatus('loading', 'Loading model...');
+
+try {
+  const p = await pipeline(
+    'token-classification', 'openai/privacy-filter',
+    { device: 'webgpu', dtype: 'q4' },
+  );
+
+  // In Transformers.js v3.x, pipeline() returns a Pipeline object that is
+  // directly callable — p(text) returns a Promise resolving to results.
+  setStatus('ready', 'Ready');
+  window._classifier = p;
+
+  // Smoke test: verify the callable actually works
+  try {
+    await p('test', { aggregation_strategy: 'simple' });
+  } catch (e) {
+    setStatus('error', 'Loaded but failed: ' + e.message);
+    window._classifier = null;
+    console.error('Smoke test failed:', e);
+  }
+
+} catch(e) {
+  console.warn('WebGPU pipeline failed, falling back to server API:', e.message);
+  setStatus('loading', 'Falling back to server...');
+
+  // Fallback: use the Python server's /api/sanitize endpoint
+  window._classifier = async (text) => {
+    const res = await fetch('/api/sanitize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Server error ' + res.status);
+    }
+    const data = await res.json();
+    // The server returns {html, hits, latency_ms, types} —
+    // the frontend expects an array of entity objects, so the /api/sanitize
+    // result needs to be adapted. Store full result and handle in render flow.
+    return data;
+  };
+
+  // Smoke test the server fallback
+  try {
+    const testResult = await window._classifier('test');
+    if (testResult && testResult.html !== undefined) {
+      setStatus('ready', 'Ready (server)');
+      window._useServerHtml = true; // flag: server returns pre-built HTML + entities
+    } else {
+      setStatus('ready', 'Ready (server)');
+      window._useServerHtml = false;
+    }
+  } catch (e2) {
+    setStatus('error', 'Server also failed: ' + e2.message);
+    window._classifier = null;
+    console.error('Server fallback failed:', e2);
+  }
+}
+
+let debounce = null;
+
+let abortController = null;
+
+inputEl.addEventListener('input', async () => {
+  clearTimeout(debounce);
+  if (abortController) { abortController.abort(); }
+  abortController = new AbortController();
+  const signal = abortController.signal;
+
+  const text = inputEl.value;
+  inputCountEl.textContent = text.length + ' chars';
+
+  if (!text.trim()) {
+    outputEl.innerHTML = '';
+    outputEl.style.display = '';
+    maskedEl.innerHTML = '';
+    maskedEl.style.display = 'none';
+    outputCountEl.textContent = '0 entities';
+    legendEl.style.display = 'none';
+    latencyEl.textContent = '—';
+    entitiesEl.textContent = '—';
+    btnCopy.style.display = 'none';
+    btnDownload.style.display = 'none';
+    window._lastText = null;
+    window._lastResult = null;
+    return;
+  }
+
+  if (!window._classifier) {
+    const msg = statusEl.className === 'error'
+      ? 'Model failed to load. Reload the page to try again.'
+      : 'Model not loaded yet. Please wait...';
+    outputEl.innerHTML = '<span style="color:' + (statusEl.className === 'error' ? '#ef4444' : '#f59e0b') + '">' + msg + '</span>';
+    return;
+  }
+
+  debounce = setTimeout(async () => {
+    if (signal.aborted) return;
+    const t0 = performance.now();
+    try {
+      if (window._useServerHtml) {
+        // Server returns pre-built HTML and entity positions for masking
+        const data = await window._classifier(text);
+        if (signal.aborted) return;
+        const ms = performance.now() - t0;
+
+        const entities = data.entities || [];
+        const count = data.hits || 0;
+        const types = data.types || [];
+        outputCountEl.textContent = count + ' entit' + (count === 1 ? 'y' : 'ies');
+        latencyEl.textContent = Math.round(data.latency_ms || ms) + 'ms';
+        entitiesEl.textContent = count;
+        renderLegend(types);
+
+        window._lastText = text;
+        window._lastResult = { entities, server: data };
+        showView(text, entities, data);
+      } else {
+        const results = await window._classifier(text, { aggregation_strategy: 'simple' });
+        if (signal.aborted) return;
+        const ms = Math.round(performance.now() - t0);
+
+        const count = results ? results.length : 0;
+        outputCountEl.textContent = count + ' entit' + (count === 1 ? 'y' : 'ies');
+        latencyEl.textContent = ms + 'ms';
+        entitiesEl.textContent = count;
+
+        const types = [...new Set((results || []).map(r => (r.entity_group || r.label || 'UNKNOWN')))];
+        renderLegend(types);
+
+        const entities = results || [];
+        window._lastText = text;
+        window._lastResult = { entities, server: null };
+        showView(text, entities, null);
+      }
+    } catch(e) {
+      if (signal.aborted) return;
+      const errHtml = '<span style="color:#ef4444">Error: ' + escapeHtml(e.message) + '</span>';
+      outputEl.innerHTML = errHtml;
+      outputEl.style.display = '';
+      maskedEl.style.display = 'none';
+      btnDownload.style.display = 'none';
+    }
+  }, 200);
+});
+</script>
+</body>
+</html>
