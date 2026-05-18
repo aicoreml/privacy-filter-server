@@ -35,6 +35,17 @@ def escape_html(s):
 
 def sanitize_text(text):
     import time
+
+    # Graceful no-op for empty / whitespace-only text
+    if not text or not text.strip():
+        return {
+            "html": "",
+            "entities": [],
+            "hits": 0,
+            "latency_ms": 0,
+            "types": [],
+        }
+
     t0 = time.perf_counter()
 
     inputs = TOKENIZER(text, return_tensors="pt", truncation=True, max_length=2048)
