@@ -1,0 +1,9 @@
+# Privacy Filter Server — Python dependencies
+# Install: pip install -r requirements.txt
+
+# Core — HuggingFace Transformers for PII model inference
+transformers==5.8.1
+torch==2.12.0
+tokenizers==0.22.2
+safetensors==0.7.0
+huggingface_hub==1.15.0
